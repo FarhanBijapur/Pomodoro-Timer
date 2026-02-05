@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pomodoro Timer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: linear-gradient(145deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+      --card: rgba(255,255,255,.06);
+      --card-border: rgba(255,255,255,.08);
+      --text: #e8e8e8;
+      --text-dim: #8892a0;
+      --accent: #ff6b4a;
+      --accent-soft: rgba(255,107,74,.25);
+      --focus: #ff6b4a;
+      --short: #4ecdc4;
+      --long: #9b59b6;
+      --radius: 24px;
+      --shadow: 0 24px 64px rgba(0,0,0,.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: 'Outfit', system-ui, sans-serif; background: var(--bg); color: var(--text);
+      padding: 1.5rem; position: relative; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0; background: radial-gradient(ellipse 80% 50% at 50% -20%, var(--accent-soft), transparent); pointer-events: none;
+    }
+    .card {
+      position: relative; background: var(--card); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--card-border); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 2.5rem; text-align: center; max-width: 420px; width: 100%; animation: cardIn .5s ease;
+    }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    h1 { font-size: 1rem; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 1.5rem; }
+    .session-tabs {
+      display: flex; gap: .5rem; justify-content: center; margin-bottom: 2rem; flex-wrap: wrap;
+    }
+    .session-tabs button {
+      padding: .6rem 1.2rem; border: 1px solid var(--card-border); border-radius: 12px;
+      background: transparent; color: var(--text-dim); font-family: inherit; font-size: .9rem; font-weight: 500;
+      cursor: pointer; transition: all .25s ease;
+    }
+    .session-tabs button:hover { color: var(--text); border-color: rgba(255,255,255,.15); }
+    .session-tabs button.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+    .session-tabs button.active.focus { color: var(--focus); border-color: var(--focus); }
+    .session-tabs button.active.short { color: var(--short); border-color: var(--short); background: rgba(78,205,196,.2); }
+    .session-tabs button.active.long { color: var(--long); border-color: var(--long); background: rgba(155,89,182,.2); }
+    .ring-wrap { position: relative; width: 220px; height: 220px; margin: 0 auto 1.5rem; }
+    .ring-wrap svg { transform: rotate(-90deg); width: 100%; height: 100%; }
+    .ring-bg { fill: none; stroke: var(--card-border); stroke-width: 8; }
+    .ring-progress { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset .5s linear, stroke .3s; }
+    .ring-wrap.focus .ring-progress { stroke: var(--focus); }
+    .ring-wrap.short .ring-progress { stroke: var(--short); }
+    .ring-wrap.long .ring-progress { stroke: var(--long); }
+    .timer {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 3rem; font-weight: 700; letter-spacing: 4px; transition: transform .2s, color .3s;
+    }
+    .timer.running { animation: subtlePulse 2s ease-in-out infinite; }
+    .timer.done { color: var(--accent); animation: donePulse .6s ease-in-out 3; }
+    @keyframes subtlePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
+    @keyframes donePulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    .timer-label { font-size: .75rem; font-weight: 500; text-transform: uppercase; letter-spacing: .15em; color: var(--text-dim); margin-top: .25rem; }
+    .message {
+      min-height: 1.5em; font-size: 1rem; color: var(--accent); margin-bottom: 1.5rem; font-weight: 500;
+      opacity: 0; transition: opacity .3s;
+    }
+    .message.show { opacity: 1; }
+    .session-count { font-size: .85rem; color: var(--text-dim); margin-bottom: 1.5rem; }
+    .buttons { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+    button.ctrl {
+      padding: .9rem 1.75rem; border: none; border-radius: 14px; font-family: inherit; font-size: 1rem; font-weight: 600;
+      cursor: pointer; transition: transform .15s, box-shadow .2s; display: inline-flex; align-items: center; gap: .5rem;
+    }
+    button.ctrl:hover { transform: translateY(-2px); }
+    button.ctrl:active { transform: translateY(0); }
+    .btn-start { background: var(--accent); color: #fff; box-shadow: 0 8px 24px var(--accent-soft); }
+    .btn-pause { background: var(--text-dim); color: #fff; }
+    .btn-reset { background: var(--card-border); color: var(--text); }
+    .kbd { font-size: .7rem; opacity: .8; margin-left: .25rem; }
+    @media (max-width: 420px) {
+      .timer { font-size: 2.5rem; letter-spacing: 2px; }
+      .ring-wrap { width: 180px; height: 180px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Pomodoro</h1>
+    <div class="session-tabs">
+      <button type="button" class="focus active" data-mode="focus">Focus</button>
+      <button type="button" class="short" data-mode="short">Short break</button>
+      <button type="button" class="long" data-mode="long">Long break</button>
+    </div>
+    <div class="ring-wrap focus" id="ringWrap">
+      <svg viewBox="0 0 100 100">
+        <circle class="ring-bg" cx="50" cy="50" r="44"/>
+        <circle class="ring-progress" id="ringProgress" cx="50" cy="50" r="44" stroke-dasharray="276.46" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer" id="timer">
+        <span id="timeDisplay">25:00</span>
+        <span class="timer-label" id="timerLabel">Focus</span>
+      </div>
+    </div>
+    <div class="message" id="message"></div>
+    <div class="session-count" id="sessionCount">Session 1 of 4</div>
+    <div class="buttons">
+      <button class="ctrl btn-start" id="btnStart">▶ Start <span class="kbd">Space</span></button>
+      <button class="ctrl btn-pause" id="btnPause">⏸ Pause</button>
+      <button class="ctrl btn-reset" id="btnReset">↺ Reset <span class="kbd">R</span></button>
+    </div>
+  </div>
+
+  <script>
+    const CIRCUMFERENCE = 2 * Math.PI * 44;
+    const MODES = { focus: 25 * 60, short: 5 * 60, long: 15 * 60 };
+    const LABELS = { focus: 'Focus', short: 'Short break', long: 'Long break' };
+    let mode = 'focus';
+    let timeLeft = MODES.focus;
+    let totalSeconds = MODES.focus;
+    let intervalId = null;
+    let sessionCount = 1;
+    const SESSIONS_BEFORE_LONG = 4;
+
+    function formatTime(s) {
+      const m = Math.floor(s / 60), sec = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
+
+    function updateDisplay() {
+      document.getElementById('timeDisplay').textContent = formatTime(timeLeft);
+      document.getElementById('timerLabel').textContent = LABELS[mode];
+      const pct = Math.max(0, timeLeft / totalSeconds);
+      document.getElementById('ringProgress').style.strokeDashoffset = CIRCUMFERENCE * (1 - pct);
+      document.getElementById('sessionCount').textContent = mode === 'focus' ? `Session ${sessionCount} of ${SESSIONS_BEFORE_LONG}` : 'Break time';
+      document.title = timeLeft > 0 ? `${formatTime(timeLeft)} · Pomodoro` : 'Pomodoro Timer';
+    }
+
+    function stopInterval() {
+      if (intervalId !== null) { clearInterval(intervalId); intervalId = null; }
+      document.getElementById('timer').classList.remove('running');
+    }
+
+    function playAlarm() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = 880; osc.type = 'sine';
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
+        osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.4);
+      } catch (_) {}
+    }
+
+    function onTick() {
+      if (timeLeft <= 0) {
+        stopInterval();
+        const wasFourth = mode === 'focus' && sessionCount === SESSIONS_BEFORE_LONG;
+        if (mode === 'focus') sessionCount = sessionCount >= SESSIONS_BEFORE_LONG ? 1 : sessionCount + 1;
+        document.getElementById('timer').classList.add('done');
+        const msg = wasFourth ? "Time's up! Long break next?" : "Time's up! Take a break.";
+        document.getElementById('message').textContent = msg;
+        document.getElementById('message').classList.add('show');
+        document.title = 'Pomodoro · Time\'s up!';
+        updateDisplay();
+        playAlarm();
+        return;
+      }
+      timeLeft--;
+      updateDisplay();
+    }
+
+    function startTimer() {
+      if (intervalId !== null) return;
+      document.getElementById('message').textContent = '';
+      document.getElementById('message').classList.remove('show');
+      document.getElementById('timer').classList.remove('done');
+      document.getElementById('timer').classList.add('running');
+      intervalId = setInterval(onTick, 1000);
+    }
+
+    function pauseTimer() { stopInterval(); }
+    function resetTimer() {
+      stopInterval();
+      timeLeft = totalSeconds;
+      updateDisplay();
+      document.getElementById('message').textContent = '';
+      document.getElementById('message').classList.remove('show');
+      document.getElementById('timer').classList.remove('done');
+    }
+
+    function setMode(newMode) {
+      if (intervalId !== null) return;
+      mode = newMode;
+      totalSeconds = MODES[mode];
+      timeLeft = totalSeconds;
+      document.querySelectorAll('.session-tabs button').forEach(b => b.classList.remove('active', 'focus', 'short', 'long'));
+      const btn = document.querySelector(`.session-tabs [data-mode="${mode}"]`);
+      if (btn) { btn.classList.add('active', mode); }
+      document.getElementById('ringWrap').className = 'ring-wrap ' + mode;
+      updateDisplay();
+    }
+
+    document.querySelectorAll('.session-tabs button').forEach(b => {
+      b.addEventListener('click', () => setMode(b.dataset.mode));
+    });
+    document.getElementById('btnStart').addEventListener('click', startTimer);
+    document.getElementById('btnPause').addEventListener('click', pauseTimer);
+    document.getElementById('btnReset').addEventListener('click', () => { resetTimer(); });
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); intervalId ? pauseTimer() : startTimer(); }
+      else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); resetTimer(); }
+    });
+    updateDisplay();
+  </script>
+</body>
+</html>
